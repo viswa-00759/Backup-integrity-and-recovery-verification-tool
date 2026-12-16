@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Backup Integrity &amp; Recovery Verifier</title>
+
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<style>
+:root{color-scheme:light;--navy:#0b1736;--navy2:#16254f;--brand:#2f5bea;--brand-d:#2548c9;--bg:#f2f5fb;--ink:#0f1b3d;--mute:#667089;--line:#e2e7f1;--g:#0f9d58;--gbg:#e6f6ed;--r:#d8283c;--rbg:#fdebee;--a:#b66a00;--abg:#fff2d9;--sl:#46598a;--slbg:#e8edf9}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.app{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+aside{background:linear-gradient(180deg,var(--navy),#0a1330);color:#c9d3ee;padding:26px 16px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column}
+.brand{display:flex;align-items:center;gap:12px;padding:0 10px 26px;color:#fff;font-weight:700;font-size:16px;letter-spacing:-.01em;line-height:1.2}
+.brand small{display:block;font-weight:500;font-size:11.5px;color:#8c9bc5;letter-spacing:.04em;text-transform:uppercase;margin-top:2px}
+.logo{width:40px;height:40px;border-radius:11px;background:linear-gradient(135deg,#4f7bff,#2548c9);display:grid;place-items:center;box-shadow:0 6px 16px rgba(47,91,234,.45)}
+.logo svg{width:22px;height:22px;stroke:#fff}
+.lbl{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#6f7fae;padding:0 12px 8px}
+nav{display:flex;flex-direction:column;gap:4px}
+nav button{display:flex;align-items:center;gap:12px;border:0;background:none;padding:11px 12px;border-radius:10px;font:inherit;font-weight:500;color:#aab6d9;cursor:pointer;text-align:left;transition:.15s}
+nav button svg{width:18px;height:18px;stroke:currentColor;flex:none}
+nav button:hover{background:rgba(255,255,255,.07);color:#fff}
+nav button.on{background:var(--brand);color:#fff;box-shadow:0 6px 14px rgba(47,91,234,.35)}
+.side-foot{margin-top:auto;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);border-radius:12px;padding:14px;font-size:12.5px;color:#97a5cd;line-height:1.5}
+.side-foot b{display:flex;align-items:center;gap:8px;color:#fff;font-size:13px;margin-bottom:4px}
+.dot{width:8px;height:8px;border-radius:50%;background:#2ecc82;box-shadow:0 0 0 4px rgba(46,204,130,.2)}
+main{padding:40px 44px 80px;max-width:1120px;width:100%;padding-top:calc(40px + env(safe-area-inset-top,0px));padding-bottom:calc(80px + env(safe-area-inset-bottom,0px))}
+.eyebrow{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--brand);background:#e8eeff;padding:4px 10px;border-radius:99px;margin-bottom:10px}
+h1{font-size:30px;letter-spacing:-.025em;margin:0 0 8px}
+.sub{color:var(--mute);margin:0 0 28px;max-width:660px;font-size:15.5px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px;margin-bottom:20px;box-shadow:0 1px 2px rgba(15,27,61,.04),0 8px 24px rgba(15,27,61,.04)}
+.card h2{font-size:16px;margin:0 0 4px;letter-spacing:-.01em}
+.card p{margin:0 0 16px;color:var(--mute);font-size:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{font:inherit;font-weight:600;border:1px solid var(--brand);background:var(--brand);color:#fff;padding:10px 20px;border-radius:10px;cursor:pointer;transition:.15s;box-shadow:0 4px 12px rgba(47,91,234,.28)}
+.btn:hover{background:var(--brand-d);border-color:var(--brand-d)}
+.btn.ghost{background:#fff;color:var(--ink);border-color:#d3dae8;box-shadow:none}
+.btn.ghost:hover{background:#f5f7fc;border-color:#b9c3dc}
+.btn:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
+.pick{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1.5px dashed #c3cde4;background:#f9fbff;border-radius:12px;padding:18px;cursor:pointer;transition:.15s;min-height:72px}
+.pick:hover{border-color:var(--brand);background:#f0f4ff}
+.pick b{display:block;font-size:14px}.pick span{color:var(--mute);font-size:13px;word-break:break-all}
+.pick input{display:none}
+.seg{display:inline-flex;border-radius:11px;padding:4px;margin-bottom:20px;background:#eaeef7}
+.seg button{border:0;background:none;padding:8px 16px;border-radius:8px;font:inherit;font-size:13.5px;cursor:pointer;color:var(--mute);font-weight:500}
+.seg button.on{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(15,27,61,.15)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px;margin-bottom:20px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;border-top:3px solid var(--brand);box-shadow:0 1px 2px rgba(15,27,61,.04)}
+.stat small{color:var(--mute);font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;font-weight:600}
+.stat div{font-size:27px;font-weight:700;letter-spacing:-.02em;margin-top:2px}
+.stat.g{border-top-color:var(--g)}.stat.g div{color:var(--g)}
+.stat.r{border-top-color:var(--r)}.stat.r div{color:var(--r)}
+.stat.a{border-top-color:#e39a1b}.stat.a div{color:var(--a)}
+.stat.s{border-top-color:#7186b8}.stat.s div{color:var(--sl)}
+.track{height:8px;background:#e5eaf5;border-radius:99px;overflow:hidden}
+.fill{height:100%;width:0;background:linear-gradient(90deg,#4f7bff,var(--brand));border-radius:99px;transition:width .15s}
+.prog{display:none}.prog.show{display:block}
+.meta{display:flex;justify-content:space-between;gap:12px;color:var(--mute);font-size:13px;margin-top:9px;flex-wrap:wrap}
+.cur{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%}
+.verdict{--c:var(--g);--cbg:var(--gbg);display:flex;gap:22px;align-items:center;border:1px solid var(--line);border-left:5px solid var(--c);background:#fff;border-radius:16px;padding:22px 26px;margin-bottom:20px;box-shadow:0 8px 24px rgba(15,27,61,.05)}
+.verdict.warn{--c:#e39a1b;--cbg:var(--abg)}.verdict.bad{--c:var(--r);--cbg:var(--rbg)}
+.ring{--p:100;width:92px;height:92px;border-radius:50%;flex:none;display:grid;place-items:center;background:conic-gradient(var(--c) calc(var(--p)*1%),#e5eaf5 0)}
+.ring span{width:74px;height:74px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:19px;font-weight:700;letter-spacing:-.02em}
+.verdict h3{margin:0;font-size:19px;letter-spacing:-.015em}.verdict p{margin:3px 0 0;color:var(--mute);font-size:14.5px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+.tools input[type=search]{flex:1;min-width:170px;font:inherit;padding:10px 14px;border:1px solid #d3dae8;border-radius:10px;outline:none;background:#f9fbff}
+.tools input:focus{border-color:var(--brand);background:#fff;box-shadow:0 0 0 3px rgba(47,91,234,.15)}
+.chip{border:1px solid #d3dae8;background:#fff;border-radius:99px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer;color:var(--mute);font-weight:500}
+.chip:hover{border-color:var(--brand);color:var(--brand)}
+.chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:640px}
+th{text-align:left;background:#f5f7fc;font-weight:700;padding:11px 16px;border-bottom:1px solid var(--line);font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute)}
+td{padding:11px 16px;border-bottom:1px solid #eef1f8;vertical-align:top}
+tbody tr:hover,table tr:hover td{background:#fafbff}
+tr:last-child td{border-bottom:0}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px}
+.tag{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:2px 11px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--slbg);color:var(--sl)}
+.tag::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.tag.ok{background:var(--gbg);color:var(--g)}.tag.bad{background:var(--rbg);color:var(--r)}.tag.miss{background:var(--abg);color:var(--a)}.tag.extra{background:var(--slbg);color:var(--sl)}
+.empty{text-align:center;color:var(--mute);padding:36px 10px}
+.note{font-size:12.5px;color:var(--mute);margin-top:12px}
+.view{display:none}.view.on{display:block;animation:in .25s ease}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:10px}
+.steps div{background:#f6f8fd;border:1px solid var(--line);border-radius:12px;padding:16px;font-size:13.5px;color:var(--mute)}
+.steps b{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:14.5px;margin-bottom:4px}
+.steps i{font-style:normal;width:24px;height:24px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:12px}
+@media(max-width:860px){.app{grid-template-columns:1fr}aside{position:static;height:auto;padding:14px 12px;flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap}.brand{padding:0 8px 0 4px}.brand small,.lbl,.side-foot{display:none}nav{flex-direction:row;flex-wrap:wrap}nav button{padding:8px 12px}main{padding:26px 16px 70px}.grid2,.steps{grid-template-columns:1fr}h1{font-size:25px}.cur{max-width:100%}.verdict{flex-direction:column;align-items:flex-start}}
+
+.pick.drag{border-color:var(--brand);background:#e8eeff;border-style:solid;transform:scale(1.01)}
+.opt{margin-top:16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.opt input{flex:1;min-width:200px;font:inherit;padding:8px 12px;border:1px solid #d3dae8;border-radius:10px;background:#f9fbff;outline:none}
+.opt input:focus{border-color:var(--brand);background:#fff;box-shadow:0 0 0 3px rgba(47,91,234,.15)}
+kbd{background:rgba(255,255,255,.12);border-radius:5px;padding:1px 6px;font:inherit;font-size:11.5px;color:#fff}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);background:var(--navy);color:#fff;padding:11px 18px;border-radius:12px;font-size:14px;box-shadow:0 10px 30px rgba(11,23,54,.35);opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:90vw}
+#toast.show{opacity:1;transform:translateX(-50%)}
+th.so{cursor:pointer;user-select:none}th.so:hover{color:var(--brand)}th.so::after{content:" " attr(data-d);color:var(--brand)}
+.rw{cursor:pointer}.rw.open td{background:#f3f6ff}
+.dt td{background:#f9fbff;padding:14px 16px}
+.dtl{display:grid;gap:12px}.dtl small{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute);font-weight:700}
+.dtl .mono{word-break:break-all;margin-right:8px}.dtl .chip{padding:2px 10px;font-size:12px}.why{font-size:13px;color:var(--mute)}
+@media print{aside,.tools,#prog,.pick,.btn,nav,.seg,#toast,.steps,.eyebrow,.note{display:none!important}.app{display:block}main{padding:0;max-width:none}body{background:#fff}.card,.stat,.verdict{box-shadow:none}.view:not(.on){display:none}tr.dt{display:none!important}.tw{overflow:visible;border:0}#v-verify>.card:first-of-type{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+  <div class="brand"><div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.3 7.9-8 9-4.7-1.1-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></div><div>Backup Verifier<small>Integrity &amp; Recovery</small></div></div>
+  <div class="lbl">Workspace</div>
+  <nav id="nav">
+    <button data-v="create" class="on"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 12v6M9 15h6"/></svg>Create manifest</button>
+    <button data-v="verify"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.3 7.9-8 9-4.7-1.1-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>Verify backup</button>
+    <button data-v="history"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>History</button>
+  </nav>
+  <div class="side-foot"><b><span class="dot"></span>100% local &amp; private</b>Files are read in your browser with SHA-256 and never uploaded.<br><br>Shortcuts: <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> tabs · <kbd>/</kbd> search</div>
+</aside>
+<main>
+
+<section class="view on" id="v-create">
+  <span class="eyebrow">Step 1</span>
+  <h1>Create a manifest</h1>
+  <p class="sub">Fingerprint every file in a folder with SHA-256. The manifest becomes your proof of what a healthy backup should contain. Files are read locally and never uploaded.</p>
+  <div class="card">
+    <h2>Source folder</h2><p>Select the folder you back up (or the backup itself, right after it was made).</p>
+    <label class="pick"><div><b>Choose folder</b><span id="c-name">No folder selected · or drop one here</span></div><span class="btn ghost" style="pointer-events:none">Browse</span><input type="file" id="c-in" webkitdirectory multiple></label>
+    <div class="opt"><span>Ignore list</span><input class="ign" type="text" value=".DS_Store, Thumbs.db, desktop.ini" placeholder="e.g. node_modules, *.log" spellcheck="false" title="Comma-separated file or folder names. * works as a wildcard."></div><div class="row" style="margin-top:16px"><button class="btn" id="c-run" disabled>Generate manifest</button><button class="btn ghost" id="c-clear">Clear</button></div>
+  </div>
+  <div id="c-out"></div>
+  <div class="card"><h2>How it works</h2>
+    <div class="steps"><div><b><i>1</i>Fingerprint</b>Create a manifest from your source data.</div><div><b><i>2</i>Back up</b>Copy the data to your backup location as usual.</div><div><b><i>3</i>Verify</b>Check the backup against the manifest any time.</div></div>
+  </div>
+</section>
+
+<section class="view" id="v-verify">
+  <span class="eyebrow">Step 2</span>
+  <h1>Verify a backup</h1>
+  <p class="sub">Confirm that a backup can be restored exactly. Every file is checked for corruption, omission and unexpected additions.</p>
+  <div class="card">
+    <div class="seg" id="mode"><button data-m="manifest" class="on">Compare with manifest</button><button data-m="folder">Compare with source folder</button></div>
+    <div class="grid2">
+      <div><h2 id="ref-title">Manifest file</h2><p id="ref-help">The JSON file created earlier.</p>
+        <label class="pick"><div><b id="ref-b">Choose manifest</b><span id="r-name">Nothing selected · or drop it here</span></div><span class="btn ghost" style="pointer-events:none">Browse</span><input type="file" id="r-man" accept=".json,application/json"><input type="file" id="r-dir" webkitdirectory multiple></label></div>
+      <div><h2>Backup folder</h2><p>The copy you want to prove is restorable.</p>
+        <label class="pick"><div><b>Choose folder</b><span id="b-name">Nothing selected · or drop it here</span></div><span class="btn ghost" style="pointer-events:none">Browse</span><input type="file" id="b-in" webkitdirectory multiple></label></div>
+    </div>
+    <div class="opt"><span>Ignore list</span><input class="ign" type="text" value=".DS_Store, Thumbs.db, desktop.ini" placeholder="e.g. node_modules, *.log" spellcheck="false" title="Comma-separated file or folder names. * works as a wildcard."></div><div class="row" style="margin-top:16px"><button class="btn" id="v-run" disabled>Run verification</button><button class="btn ghost" id="v-clear">Clear</button></div>
+  </div>
+  <div id="v-out"></div>
+</section>
+
+<section class="view" id="v-history">
+  <span class="eyebrow">Audit trail</span>
+  <h1>History</h1>
+  <p class="sub">Your last verification runs, stored privately in this browser.</p>
+  <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">Past runs</h2><button class="btn ghost" id="h-clear">Clear history</button></div><div id="h-list"></div></div>
+</section>
+
+<div class="card prog" id="prog" style="position:sticky;bottom:12px;box-shadow:0 8px 30px rgba(0,0,0,.12)">
+  <div class="row" style="justify-content:space-between;margin-bottom:10px"><b id="p-title">Working…</b><div class="row"><button class="btn ghost" id="p-pause" style="padding:6px 14px">Pause</button><button class="btn ghost" id="p-cancel" style="padding:6px 14px">Cancel</button></div></div>
+  <div class="track"><div class="fill" id="p-fill"></div></div>
+  <div class="meta"><span class="cur" id="p-cur"></span><span id="p-stat"></span></div>
+</div>
+</main>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=b=>{if(!b)return'0 B';const u=['B','KB','MB','GB','TB'];const i=Math.min(4,Math.floor(Math.log(b)/Math.log(1024)));return (b/Math.pow(1024,i)).toFixed(i?1:0)+' '+u[i]};
+const dur=ms=>ms<1000?ms+' ms':(ms/1000).toFixed(1)+' s';
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2600)}
+async function copy(t){try{await navigator.clipboard.writeText(t)}catch(_){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(__){}a.remove()}toast('Copied to clipboard')}
+function ignoreRe(){return($('.ign').value||'').split(/[,\n]/).map(x=>x.trim()).filter(Boolean).map(g=>new RegExp('^'+g.replace(/[.+^${}()|[\]\\]/g,'\\$&').replace(/\*/g,'.*').replace(/\?/g,'.')+'$','i'))}
+function isIgnored(path,res){const segs=path.split('/');return res.some(re=>re.test(path)||segs.some(x=>re.test(x)))}
+
+/* ---------- SHA-256 (streaming) ---------- */
+const K=[],H0=[];
+(function(){let p=2,c=0;while(c<64){let ok=true;for(let i=2;i*i<=p;i++)if(p%i===0){ok=false;break}
+ if(ok){if(c<8)H0[c]=(Math.pow(p,.5)%1)*4294967296|0;K[c]=(Math.pow(p,1/3)%1)*4294967296|0;c++}p++}})();
+class Sha{
+ constructor(){this.h=H0.slice();this.buf=new Uint8Array(64);this.n=0;this.len=0;this.w=new Int32Array(64)}
+ blk(b,o){const w=this.w,h=this.h;
+  for(let i=0;i<16;i++)w[i]=b[o+4*i]<<24|b[o+4*i+1]<<16|b[o+4*i+2]<<8|b[o+4*i+3];
+  for(let i=16;i<64;i++){const a=w[i-15],d=w[i-2];
+   w[i]=(w[i-16]+((a>>>7|a<<25)^(a>>>18|a<<14)^(a>>>3))+w[i-7]+((d>>>17|d<<15)^(d>>>19|d<<13)^(d>>>10)))|0}
+  let a=h[0],b2=h[1],c=h[2],d=h[3],e=h[4],f=h[5],g=h[6],hh=h[7];
+  for(let i=0;i<64;i++){
+   const t1=(hh+((e>>>6|e<<26)^(e>>>11|e<<21)^(e>>>25|e<<7))+((e&f)^(~e&g))+K[i]+w[i])|0;
+   const t2=(((a>>>2|a<<30)^(a>>>13|a<<19)^(a>>>22|a<<10))+((a&b2)^(a&c)^(b2&c)))|0;
+   hh=g;g=f;f=e;e=(d+t1)|0;d=c;c=b2;b2=a;a=(t1+t2)|0}
+  h[0]=(h[0]+a)|0;h[1]=(h[1]+b2)|0;h[2]=(h[2]+c)|0;h[3]=(h[3]+d)|0;h[4]=(h[4]+e)|0;h[5]=(h[5]+f)|0;h[6]=(h[6]+g)|0;h[7]=(h[7]+hh)|0}
+ update(u){this.len+=u.length;let i=0;
+  if(this.n){while(i<u.length&&this.n<64)this.buf[this.n++]=u[i++];if(this.n===64){this.blk(this.buf,0);this.n=0}}
+  for(;i+64<=u.length;i+=64)this.blk(u,i);
+  while(i<u.length)this.buf[this.n++]=u[i++]}
+ hex(){const bits=this.len*8,pad=((this.len+9)%64===0)?9:(64-((this.len+9)%64))+9,p=new Uint8Array(pad);
+  p[0]=0x80;const hi=Math.floor(bits/4294967296),lo=bits>>>0;
+  p[pad-8]=hi>>>24;p[pad-7]=hi>>>16;p[pad-6]=hi>>>8;p[pad-5]=hi;p[pad-4]=lo>>>24;p[pad-3]=lo>>>16;p[pad-2]=lo>>>8;p[pad-1]=lo;
+  const L=this.len;this.update(p);this.len=L;
+  return this.h.map(x=>(x>>>0).toString(16).padStart(8,'0')).join('')}
+}
+const toHex=buf=>[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+async function hashFile(f,onBytes){
+ if(window.crypto&&crypto.subtle&&f.size<=134217728){const d=await crypto.subtle.digest('SHA-256',await f.arrayBuffer());onBytes(f.size);return toHex(d)}
+ const s=new Sha(),CH=4194304;
+ for(let o=0;o<f.size;o+=CH){const part=new Uint8Array(await f.slice(o,o+CH).arrayBuffer());s.update(part);onBytes(part.length)}
+ return s.hex()}
+
+/* ---------- scanning with progress ---------- */
+let cancel=false;
+let paused=false;
+$('#p-cancel').onclick=()=>{cancel=true;paused=false};
+$('#p-pause').onclick=()=>{paused=!paused;$('#p-pause').textContent=paused?'Resume':'Pause';$('#p-title').dataset.t=$('#p-title').dataset.t||$('#p-title').textContent;$('#p-title').textContent=paused?'Paused':$('#p-title').dataset.t};
+const rel=f=>{const p=f.webkitRelativePath||f.name;const i=p.indexOf('/');return i>=0?p.slice(i+1):p};
+async function scan(files,title){
+ cancel=false;paused=false;$('#p-pause').textContent='Pause';const res=ignoreRe(),all=[...files],list=all.filter(f=>!isIgnored(rel(f),res));if(all.length-list.length)toast((all.length-list.length)+' file(s) skipped by your ignore list');if(!list.length){toast('No files to process');return null}const total=list.reduce((a,f)=>a+f.size,0),out=new Map(),t0=performance.now();
+ let done=0,bytes=0,last=0;$('#prog').classList.add('show');$('#p-title').dataset.t=title;$('#p-title').textContent=title;
+ const draw=(name)=>{const el=(performance.now()-t0)/1000||.001;$('#p-fill').style.width=(total?bytes/total*100:100)+'%';
+  $('#p-cur').textContent=name;$('#p-stat').textContent=done+' / '+list.length+' files · '+fmt(bytes)+' · '+fmt(bytes/el)+'/s'};
+ for(const f of list){
+  while(paused&&!cancel)await new Promise(r=>setTimeout(r,150));
+  if(cancel){$('#prog').classList.remove('show');toast('Cancelled');return null}
+  const path=rel(f);let hash;
+  try{hash=await hashFile(f,n=>{bytes+=n;if(performance.now()-last>80){last=performance.now();draw(path)}})}catch(e){hash='unreadable'}
+  out.set(path,{size:f.size,hash});done++;draw(path);
+  if(done%25===0)await new Promise(r=>setTimeout(r))}
+ $('#prog').classList.remove('show');
+ return{map:out,bytes:total,ms:performance.now()-t0}}
+
+/* ---------- navigation ---------- */
+function show(v){$$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));$$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+ if(v==='history')renderHistory();location.hash=v;window.scrollTo(0,0)}
+$$('#nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['create','verify','history'].includes(v))show(v)});
+
+/* ---------- create manifest ---------- */
+let cFiles=null;
+$('#c-in').onchange=e=>{cFiles=e.target.files;const n=cFiles.length;
+ $('#c-name').textContent=n?(cFiles[0].webkitRelativePath.split('/')[0]+' · '+n+' files'):'No folder selected';$('#c-run').disabled=!n};
+$('#c-run').onclick=async()=>{
+ const r=await scan(cFiles,'Fingerprinting files…');if(!r)return;
+ const root=cFiles[0].webkitRelativePath.split('/')[0];
+ const man={tool:'Backup Verifier',version:1,algorithm:'SHA-256',source:root,created:new Date().toISOString(),
+  files:[...r.map].map(([path,v])=>({path,size:v.size,sha256:v.hash}))};
+ const rows=man.files.slice(0,200).map(f=>`<tr><td class="mono">${esc(f.path)}</td><td>${fmt(f.size)}</td><td class="mono">${f.sha256.slice(0,24)}…</td></tr>`).join('');
+ $('#c-out').innerHTML=`<div class="stats">
+  <div class="stat"><small>Files</small><div>${man.files.length}</div></div><div class="stat"><small>Total size</small><div>${fmt(r.bytes)}</div></div>
+  <div class="stat"><small>Time</small><div>${dur(r.ms)}</div></div><div class="stat"><small>Speed</small><div>${fmt(r.bytes/(r.ms/1000||.001))}/s</div></div></div>
+  <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:14px"><div><h2 style="margin:0">Manifest ready</h2><p style="margin:0">Keep this file safely, away from the backup itself.</p></div><div class="row"><button class="btn ghost" id="c-use">Verify a backup with this</button><button class="btn" id="c-dl">Download manifest</button></div></div>
+  <div class="tw"><table><tr><th>File</th><th>Size</th><th>SHA-256</th></tr>${rows}</table></div>
+  ${man.files.length>200?`<div class="note">Showing the first 200 of ${man.files.length} files. The download contains all of them.</div>`:''}</div>`;
+ $('#c-dl').onclick=()=>download(JSON.stringify(man,null,2),'manifest-'+root+'.json','application/json');
+ $('#c-use').onclick=()=>{$$('#mode button')[0].click();refMan=man;$('#r-name').textContent='Generated · '+man.files.length+' files (this session)';show('verify');upd();toast('Manifest loaded. Now choose your backup folder.')}};
+
+function download(text,name,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+
+/* ---------- verify ---------- */
+let mode='manifest',refMan=null,refDir=null,bkDir=null;
+$$('#mode button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;$$('#mode button').forEach(x=>x.classList.toggle('on',x===b));
+ const m=mode==='manifest';$('#r-man').disabled=!m;$('#r-dir').disabled=m;
+ $('#ref-title').textContent=m?'Manifest file':'Source folder';$('#ref-help').textContent=m?'The JSON file created earlier.':'The original data to compare against.';
+ $('#ref-b').textContent=m?'Choose manifest':'Choose folder';
+ const lab=$('#r-man').closest('label');lab.setAttribute('for',m?'r-man':'r-dir');upd()});
+$('#r-man').closest('label').setAttribute('for','r-man');
+$('#r-man').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+ try{const j=JSON.parse(await f.text());if(!Array.isArray(j.files))throw 0;refMan=j;$('#r-name').textContent=f.name+' · '+j.files.length+' files'}
+ catch(_){refMan=null;$('#r-name').textContent='Invalid manifest file'}upd()};
+$('#r-dir').onchange=e=>{refDir=e.target.files;$('#r-name').textContent=refDir.length?refDir[0].webkitRelativePath.split('/')[0]+' · '+refDir.length+' files':'Nothing selected';upd()};
+$('#b-in').onchange=e=>{bkDir=e.target.files;$('#b-name').textContent=bkDir.length?bkDir[0].webkitRelativePath.split('/')[0]+' · '+bkDir.length+' files':'Nothing selected';upd()};
+function upd(){$('#v-run').disabled=!(bkDir&&bkDir.length&&(mode==='manifest'?refMan:(refDir&&refDir.length)))}
+$('#r-dir').disabled=true;
+
+let results=[],filter='all',query='',summary=null;
+$('#v-run').onclick=async()=>{
+ let ref=new Map(),refName;
+ if(mode==='manifest'){{const res=ignoreRe();refMan.files.forEach(f=>{if(!isIgnored(f.path,res))ref.set(f.path,{size:f.size,hash:f.sha256})})}refName='Manifest · '+(refMan.source||'')}
+ else{const r=await scan(refDir,'Reading source folder…');if(!r)return;ref=r.map;refName='Folder · '+refDir[0].webkitRelativePath.split('/')[0]}
+ const b=await scan(bkDir,'Verifying backup…');if(!b)return;
+ results=[];
+ for(const[p,e]of ref){const a=b.map.get(p);
+  if(!a)results.push({s:'missing',p,size:e.size,exp:e.hash,act:''});
+  else if(a.hash==='unreadable'||a.hash!==e.hash||a.size!==e.size)results.push({s:'corrupt',p,size:a.size,exp:e.hash,act:a.hash});
+  else results.push({s:'ok',p,size:a.size,exp:e.hash,act:a.hash})}
+ for(const[p,a]of b.map)if(!ref.has(p))results.push({s:'extra',p,size:a.size,exp:'',act:a.hash});
+ const c=k=>results.filter(r=>r.s===k).length,exp=ref.size,ok=c('ok');
+ summary={when:new Date().toISOString(),ref:refName,backup:bkDir[0].webkitRelativePath.split('/')[0],expected:exp,ok,corrupt:c('corrupt'),missing:c('missing'),extra:c('extra'),bytes:b.bytes,ms:b.ms,
+  score:exp?Math.round(ok/exp*1000)/10:100};
+ saveHistory(summary);results.forEach((r,i)=>r.i=i);filter=(summary.corrupt||summary.missing||summary.extra)?'issues':'all';sortK=null;sortD=1;query='';renderResults();toast(summary.corrupt||summary.missing?'Verification finished: problems found':'Verification finished')};
+
+const L={ok:['Verified','ok'],corrupt:['Corrupted','bad'],missing:['Missing','miss'],extra:['Extra','extra']};
+function renderResults(){
+ const s=summary,perfect=!s.corrupt&&!s.missing;
+ const title=perfect?'Backup is verified and restorable':(s.score>=90?'Backup needs attention':'Backup is not safe to rely on');
+ const detail=perfect?(s.extra?`All expected files match. ${s.extra} extra file(s) are not in the reference.`:'Every file matches its original fingerprint exactly.'):`${s.corrupt} corrupted and ${s.missing} missing file(s) would be lost or damaged on restore.`;
+ const est=s.bytes/(s.ms/1000||.001);
+ $('#v-out').innerHTML=`<div class="verdict ${perfect?'':(s.score>=90?'warn':'bad')}"><div class="ring" style="--p:${s.score}"><span>${s.score}%</span></div><div><h3>${title}</h3><p>${detail}</p></div></div>
+ <div class="stats"><div class="stat"><small>Expected</small><div>${s.expected}</div></div><div class="stat g"><small>Verified</small><div>${s.ok}</div></div>
+ <div class="stat r"><small>Corrupted</small><div>${s.corrupt}</div></div><div class="stat a"><small>Missing</small><div>${s.missing}</div></div><div class="stat s"><small>Extra</small><div>${s.extra}</div></div></div>
+ <div class="card"><div class="tools"><input type="search" id="q" placeholder="Search files…">
+  ${['all','issues','ok','corrupt','missing','extra'].map(k=>`<button class="chip ${k===filter?'on':''}" data-f="${k}">${k==='all'?'All':k==='issues'?'Issues only':L[k][0]}</button>`).join('')}
+  <button class="btn ghost" id="x-csv" style="padding:6px 12px">CSV</button><button class="btn ghost" id="x-json" style="padding:6px 12px">JSON</button><button class="btn ghost" id="x-copy" style="padding:6px 12px">Copy summary</button><button class="btn ghost" id="x-print" style="padding:6px 12px">Print</button></div>
+  <div class="tw"><table><thead><tr><th class="so" data-s="status">Status</th><th class="so" data-s="file">File</th><th class="so" data-s="size">Size</th><th>Expected</th><th>Actual</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="note" id="cap"></div><div class="note">Tip: click any row for full hashes, or a column header to sort.</div>
+  <div class="note">Recovery estimate: reading ${fmt(s.bytes)} of backup data at ${fmt(est)}/s takes about ${dur(s.bytes/est*1000||0)}. Checked in ${dur(s.ms)}.</div></div>`;
+ $('#q').value=query;$('#q').oninput=e=>{query=e.target.value;rows()};
+ $$('.chip').forEach(c=>c.onclick=()=>{filter=c.dataset.f;$$('.chip').forEach(x=>x.classList.toggle('on',x===c));rows()});
+ $('#x-csv').onclick=()=>download('status,path,size,expected_sha256,actual_sha256\n'+results.map(r=>[L[r.s][0],'"'+r.p.replace(/"/g,'""')+'"',r.size,r.exp,r.act].join(',')).join('\n'),'verification-report.csv','text/csv');
+ $('#x-json').onclick=()=>download(JSON.stringify({summary:s,results},null,2),'verification-report.json','application/json');
+ $('#x-copy').onclick=()=>copy(`Backup verification report\nBackup: ${summary.backup}\nReference: ${summary.ref}\nResult: ${summary.score}% (${summary.ok}/${summary.expected} verified)\nCorrupted: ${summary.corrupt} | Missing: ${summary.missing} | Extra: ${summary.extra}\n`+results.filter(r=>r.s!=='ok').slice(0,50).map(r=>`- ${L[r.s][0]}: ${r.p}`).join('\n'));
+ $('#x-print').onclick=()=>window.print();
+ $$('th.so').forEach(h=>h.onclick=()=>{const k=h.dataset.s;sortD=(sortK===k)?-sortD:1;sortK=k;rows()});
+ rows();$('#v-out').scrollIntoView({behavior:'smooth'})}
+let sortK=null,sortD=1;
+function rows(){
+ const q=query.toLowerCase(),order={corrupt:0,missing:1,extra:2,ok:3};
+ const f=results.filter(r=>(filter==='all'||(filter==='issues'?r.s!=='ok':r.s===filter))&&r.p.toLowerCase().includes(q));
+ const key={status:r=>order[r.s],file:r=>r.p.toLowerCase(),size:r=>r.size},kf=key[sortK||'status'];
+ f.sort((a,b)=>{const x=kf(a),y=kf(b);return (x>y?1:x<y?-1:0)*sortD||a.p.localeCompare(b.p)});
+ $$('th.so').forEach(h=>h.dataset.d=h.dataset.s===(sortK||'status')?(sortD>0?'▲':'▼'):'');
+ const sh=h=>h&&h!=='unreadable'?h.slice(0,16)+'…':(h||'—');
+ const why={ok:'Fingerprint matches. This file would restore exactly.',corrupt:'Contents differ from the original (hash or size mismatch). Restore this file from another copy.',missing:'This file is in the reference but not in the backup.',extra:'This file exists in the backup but not in the reference.'};
+ const cp=h=>h&&h!=='unreadable'?`<button class="chip" data-copy="${h}">Copy</button>`:'';
+ $('#rows').innerHTML=f.slice(0,500).map(r=>`<tr class="rw" data-i="${r.i}"><td><span class="tag ${L[r.s][1]}">${L[r.s][0]}</span></td><td class="mono">${esc(r.p)}</td><td>${fmt(r.size)}</td><td class="mono">${sh(r.exp)}</td><td class="mono">${sh(r.act)}</td></tr>
+ <tr class="dt" id="d${r.i}" hidden><td colspan="5"><div class="dtl"><div><small>File</small><span class="mono">${esc(r.p)}</span><button class="chip" data-copy="${esc(r.p)}">Copy</button></div><div><small>Expected SHA-256</small><span class="mono">${r.exp||'—'}</span>${cp(r.exp)}</div><div><small>Actual SHA-256</small><span class="mono">${r.act||'—'}</span>${cp(r.act)}</div><div class="why">${why[r.s]}</div></div></td></tr>`).join('')||'<tr><td colspan="5" class="empty">No files match.</td></tr>';
+ $('#rows').onclick=e=>{const c=e.target.closest('[data-copy]');if(c){copy(c.dataset.copy);return}const tr=e.target.closest('tr.rw');if(tr){const d=$('#d'+tr.dataset.i);d.hidden=!d.hidden;tr.classList.toggle('open',!d.hidden)}};
+ $('#cap').textContent=f.length>500?`Showing the first 500 of ${f.length} matching files. Exports include everything.`:''}
+
+/* ---------- extras: ignore list, drag & drop, clear, shortcuts ---------- */
+try{const v=localStorage.getItem('bv-ign');if(v!==null)$$('.ign').forEach(i=>i.value=v)}catch(_){}
+$$('.ign').forEach(i=>i.oninput=()=>{$$('.ign').forEach(j=>j.value=i.value);try{localStorage.setItem('bv-ign',i.value)}catch(_){}});
+$('#c-clear').onclick=()=>{cFiles=null;$('#c-in').value='';$('#c-name').textContent='No folder selected · or drop one here';$('#c-run').disabled=true;$('#c-out').innerHTML=''};
+$('#v-clear').onclick=()=>{refMan=refDir=bkDir=null;['#r-man','#r-dir','#b-in'].forEach(x=>$(x).value='');$('#r-name').textContent='Nothing selected · or drop it here';$('#b-name').textContent='Nothing selected · or drop it here';$('#v-out').innerHTML='';results=[];upd()};
+async function walk(en,path,out){
+ if(en.isFile){const f=await new Promise(r=>en.file(r,()=>r(null)));if(f){Object.defineProperty(f,'webkitRelativePath',{value:path});out.push(f)}}
+ else if(en.isDirectory){const rd=en.createReader();let b;do{b=await new Promise(r=>rd.readEntries(r,()=>r([])));for(const c of b)await walk(c,path+'/'+c.name,out)}while(b.length)}}
+async function dropFiles(dt){
+ const ens=[...dt.items].map(i=>i.webkitGetAsEntry?i.webkitGetAsEntry():null).filter(Boolean),out=[];
+ if(ens.length===1&&ens[0].isDirectory)await walk(ens[0],ens[0].name,out);else for(const en of ens)await walk(en,'dropped/'+en.name,out);
+ return out}
+['dragover','drop'].forEach(t=>window.addEventListener(t,e=>e.preventDefault()));
+$$('.pick').forEach(lbl=>{
+ ['dragenter','dragover'].forEach(t=>lbl.addEventListener(t,e=>{e.preventDefault();lbl.classList.add('drag')}));
+ ['dragleave','drop'].forEach(t=>lbl.addEventListener(t,e=>{e.preventDefault();lbl.classList.remove('drag')}));
+ lbl.addEventListener('drop',async e=>{
+  const id=lbl.contains($('#r-man'))?(mode==='manifest'?'r-man':'r-dir'):lbl.querySelector('input').id;
+  const files=await dropFiles(e.dataTransfer);if(!files.length){toast('Nothing readable in that drop');return}
+  if(id==='r-man'){const j=files.find(f=>/\.json$/i.test(f.name));if(!j){toast('Please drop a manifest (.json) file');return}$('#r-man').onchange({target:{files:[j]}})}
+  else $('#'+id).onchange({target:{files}});
+  toast(files.length+' file(s) loaded')})});
+document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const t=e.target.tagName;if(t==='INPUT'||t==='TEXTAREA')return;
+ if(e.key==='1')show('create');else if(e.key==='2')show('verify');else if(e.key==='3')show('history');else if(e.key==='/'&&$('#q')){e.preventDefault();show('verify');$('#q').focus()}});
+
+/* ---------- history ---------- */
+function loadHistory(){try{return JSON.parse(localStorage.getItem('bv-history')||'[]')}catch(_){return[]}}
+function saveHistory(s){try{const h=loadHistory();h.unshift(s);localStorage.setItem('bv-history',JSON.stringify(h.slice(0,20)))}catch(_){}}
+function renderHistory(){const h=loadHistory();
+ $('#h-list').innerHTML=h.length?`<div class="tw"><table><tr><th>Date</th><th>Reference</th><th>Backup</th><th>Result</th><th>Score</th></tr>${h.map(x=>`<tr><td>${new Date(x.when).toLocaleString()}</td><td>${esc(x.ref)}</td><td>${esc(x.backup)}</td><td>${x.ok}/${x.expected} verified · ${x.corrupt} corrupt · ${x.missing} missing</td><td><b>${x.score}%</b></td></tr>`).join('')}</table></div>`:'<div class="empty">No verification runs yet.</div>'}
+$('#h-clear').onclick=()=>{try{localStorage.removeItem('bv-history')}catch(_){}renderHistory()};
+{const v=location.hash.slice(1);if(['create','verify','history'].includes(v))show(v)}
+</script>
+</body>
+</html>
